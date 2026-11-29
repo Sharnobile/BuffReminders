@@ -15,7 +15,7 @@ local BR = ns
 
 BR.Migrations = {}
 
-BR.Migrations.DB_VERSION = 76
+BR.Migrations.DB_VERSION = 77
 BR.Migrations.MIN_DB_VERSION = 48
 
 ---Move a category's growth direction from growDirection, read only under the
@@ -953,6 +953,17 @@ function BR.Migrations.RunProfile(profile, isImport)
                 }
             end
             profileDefaults.shamanImbue = nil
+        end,
+        -- [77] A custom buff stores no glow mode for "disabled".
+        [77] = function()
+            local customBuffs = profile.customBuffs
+            if type(customBuffs) == "table" then
+                for _, buff in pairs(customBuffs) do
+                    if type(buff) == "table" and buff.glowMode == "disabled" then
+                        buff.glowMode = nil
+                    end
+                end
+            end
         end,
     }
 
