@@ -2739,9 +2739,8 @@ local BUFF_TABLES = {
             overlayText = L["Overlay.NoFood"],
             groupId = "food",
             consumableCategory = "food",
-            -- Reminders.lua loads after this file.
             countdown = function()
-                return BR.StateHelpers.EatingCountdown()
+                return BR.GameContext.Eating.Countdown()
             end,
             disabledInCompetitivePvP = true,
         },
