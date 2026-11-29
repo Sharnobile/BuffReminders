@@ -386,7 +386,7 @@ end
 local function BuildLoadoutRulesArray()
     local db = BR.profile
     -- The cached per-rule verdicts can belong to the definitions of the previous rule set.
-    BR.BuffState.InvalidateLoadoutCache()
+    BR.Reminders.InvalidateLoadoutCache()
     wipe(LoadoutRules)
     if not db or not db.loadoutReminders or not BR.IsCategoryAvailable("loadout") then
         return
@@ -704,7 +704,7 @@ end
 ---The count fontstring multiplexes three kinds of text: missing-buff labels ("NO X"),
 ---group counts ("17/20"), and live countdowns. Countdowns always render. The per-category
 ---showText toggle governs only labels and counts.
----@param entry BuffStateEntry
+---@param entry ReminderEntry
 ---@return boolean
 local function IsCountdownText(entry)
     return entry.countdownExpirationTime ~= nil or entry.displayType == "expiring"
@@ -1739,7 +1739,7 @@ end
 local function GenerateTestEntries()
     assert(testModeData, "GenerateTestEntries called with nil testModeData")
 
-    for _, entry in pairs(BR.BuffState.entries) do
+    for _, entry in pairs(BR.Reminders.entries) do
         entry.visible = false
         entry.shouldGlow = false
         entry.countText = nil
@@ -1767,7 +1767,7 @@ local function GenerateTestEntries()
         for i, buff in ipairs(BUFF_TABLES[category]) do
             local settingKey = buff.groupId or buff.key
             if IsBuffEnabled(settingKey) then
-                local entry = BR.BuffState.entries[buff.key]
+                local entry = BR.Reminders.entries[buff.key]
                 if not entry then
                     entry = {
                         key = buff.key,
@@ -1777,7 +1777,7 @@ local function GenerateTestEntries()
                         displayType = "text",
                         shouldGlow = false,
                     }
-                    BR.BuffState.entries[buff.key] = entry
+                    BR.Reminders.entries[buff.key] = entry
                 end
                 entry.category = category
                 entry.sortOrder = i
@@ -1830,20 +1830,20 @@ local function GenerateTestEntries()
         end
     end
 
-    for _, list in pairs(BR.BuffState.visibleByCategory) do
+    for _, list in pairs(BR.Reminders.visibleByCategory) do
         wipe(list)
     end
-    for _, entry in pairs(BR.BuffState.entries) do
+    for _, entry in pairs(BR.Reminders.entries) do
         if entry.visible then
             local cat = entry.category
-            if not BR.BuffState.visibleByCategory[cat] then
-                BR.BuffState.visibleByCategory[cat] = {}
+            if not BR.Reminders.visibleByCategory[cat] then
+                BR.Reminders.visibleByCategory[cat] = {}
             end
-            tinsert(BR.BuffState.visibleByCategory[cat], entry)
+            tinsert(BR.Reminders.visibleByCategory[cat], entry)
         end
     end
 
-    for _, list in pairs(BR.BuffState.visibleByCategory) do
+    for _, list in pairs(BR.Reminders.visibleByCategory) do
         local sorted = true
         for j = 2, #list do
             if list[j].sortOrder < list[j - 1].sortOrder then
@@ -2185,7 +2185,7 @@ local function RenderVisibleEntry(frame, entry)
 
     frame.stackCount:Hide()
 
-    -- These fields are a State snapshot, so no flag can change in the middle of a cycle.
+    -- These fields are a Reminders snapshot, so no flag can change in the middle of a cycle.
     local expTime = entry.countdownExpirationTime
     if expTime then
         SetIconDesaturated(frame.icon, false)
@@ -2313,7 +2313,7 @@ end
 
 ---Apply consumable display mode (sub-icons or expanded extra frames) to a consumable frame.
 ---@param frame BuffFrame
----@param entry BuffStateEntry
+---@param entry ReminderEntry
 ---@param frameList table[] List to append extra frames to (for positioning)
 ---@param parentFrame Frame? Parent for extra frames
 local function ApplyConsumableDisplayMode(frame, entry, frameList, parentFrame)
@@ -2531,7 +2531,7 @@ end
 
 ---Apply pet display mode to a frame: expand into extra frames or restore generic icon.
 ---@param frame BuffFrame
----@param entry BuffStateEntry
+---@param entry ReminderEntry
 ---@param frameList? table[] List to append extra frames to (for positioning)
 local function ApplyPetDisplayMode(frame, entry, frameList)
     if not entry.petActions or #entry.petActions == 0 or not frame:IsShown() then
@@ -2591,7 +2591,7 @@ end
 ---@param id? string The reminder key or the category. Ignored for "all"
 ---@param label string The name of what the snooze hides
 function BR.Snooze(scope, id, label)
-    local record = BR.BuffState.Snooze(scope, id)
+    local record = BR.Reminders.Snooze(scope, id)
     if not record then
         return
     end
@@ -2601,7 +2601,7 @@ function BR.Snooze(scope, id, label)
 end
 
 local function ClearSnoozes()
-    BR.BuffState.EndSnoozes("all")
+    BR.Reminders.EndSnoozes("all")
     UpdateDisplay()
     print("|cff00ccffBuffReminders:|r " .. L["Display.UnsnoozeChat"])
 end
@@ -2620,7 +2620,7 @@ local SNOOZE_CATEGORY_LABELS = {
 }
 
 local function SnoozeCommand()
-    if BR.BuffState.CountSnoozes() > 0 then
+    if BR.Reminders.CountSnoozes() > 0 then
         ClearSnoozes()
     else
         BR.Snooze("all", nil, L["Menu.AllReminders"])
@@ -2653,7 +2653,7 @@ function BR.Display.OpenReminderMenu(owner, frame)
         end)
         root:CreateDivider()
         local unsnooze = root:CreateButton(L["Menu.UnsnoozeAll"], ClearSnoozes)
-        unsnooze:SetEnabled(BR.BuffState.CountSnoozes() > 0)
+        unsnooze:SetEnabled(BR.Reminders.CountSnoozes() > 0)
         root:CreateDivider()
         root:CreateButton(L["Menu.Settings"], function()
             BR.Options.OpenReminderSettings(host.buffDef, category)
@@ -2678,13 +2678,13 @@ local function TryPlayBuffSound(key, buffSounds)
     end
 end
 
--- One armed timer for the next time-driven display change that State.Refresh computes,
+-- One armed timer for the next time-driven display change that Reminders.Refresh computes,
 -- for example a minute tick of a text, a threshold crossing, or a weapon enchant expiry.
 -- Out of restricted contexts, it replaces fast polling. The slow safety tick in
 -- StartUpdates bounds any change that the refresh missed.
 local nextChangeTimer, nextChangeAt
 local function ArmNextChangeTimer(refreshMode)
-    local delay = BR.BuffState.GetNextTimedChange()
+    local delay = BR.Reminders.GetNextTimedChange()
     local now = GetTime()
     -- A group refresh recomputes only the group categories, so its candidate set is
     -- incomplete. It keeps an earlier alarm of the last full refresh and only tightens it.
@@ -2735,15 +2735,15 @@ UpdateDisplay = function(refreshMode)
     if testMode then
         GenerateTestEntries()
     else
-        if BR.BuffState.GetHideAllReason(BR.profile) then
+        if BR.Reminders.GetHideAllReason(BR.profile) then
             HideAllDisplayFrames()
             return
         end
 
-        BR.BuffState.Refresh(refreshMode)
+        BR.Reminders.Refresh(refreshMode)
     end
 
-    local visibleByCategory = BR.BuffState.visibleByCategory
+    local visibleByCategory = BR.Reminders.visibleByCategory
     local anyVisible = false
 
     -- nil skips every sound check of the cycle.
@@ -2945,7 +2945,7 @@ local function StartUpdates()
     local safetyTicks = 0
     updateTicker = C_Timer.NewTicker(3, function()
         safetyTicks = safetyTicks + 1
-        if safetyTicks >= 10 or BR.BuffState.IsRestricted() then
+        if safetyTicks >= 10 or BR.Reminders.IsRestricted() then
             safetyTicks = 0
             SetDirty("full")
         end
@@ -3275,7 +3275,7 @@ end
 local function CreateLoadoutRuleFrameRuntime(rule)
     -- An edited rule keeps its key but can require another set, talent or loadout. The
     -- invalidation must run before the mainFrame guard.
-    BR.BuffState.InvalidateLoadoutCache()
+    BR.Reminders.InvalidateLoadoutCache()
     if not mainFrame then
         return
     end
@@ -3283,7 +3283,7 @@ local function CreateLoadoutRuleFrameRuntime(rule)
     RegisterBuffFrame(rule.key, frame, "loadout")
     WireLoadoutFrameClick(frame)
     tinsert(LoadoutRules, rule)
-    -- State derives sortOrder from the array index, so the array keeps the key order of
+    -- Reminders derives sortOrder from the array index, so the array keeps the key order of
     -- BuildLoadoutRulesArray. The display order then matches the order after a reload.
     tsort(LoadoutRules, function(a, b)
         return a.key < b.key
@@ -3294,7 +3294,7 @@ end
 ---Tear down a loadout rule's frame and drop it from the runtime array.
 ---@param key string
 local function RemoveLoadoutRuleFrame(key)
-    BR.BuffState.InvalidateLoadoutCache()
+    BR.Reminders.InvalidateLoadoutCache()
     local frame = buffFrames[key]
     if frame then
         frame:Hide()
@@ -3713,7 +3713,7 @@ UpdateAuraEventRegistration()
 -- lands: PLAYER_REGEN_ENABLED rebuilds every action button.
 local lastRepairMountUsable
 local function RefreshRepairAction()
-    local usable = BR.BuffState.IsRepairMountUsable()
+    local usable = BR.Reminders.IsRepairMountUsable()
     if usable == lastRepairMountUsable then
         return
     end
@@ -3834,7 +3834,7 @@ eventHandlers.UNIT_AURA = function(arg1, arg2)
         SetDirty("full")
     elseif arg1 == "pet" then
         SetDirty("full")
-    elseif BR.BuffState.GroupAuraUpdateMatters(arg1, arg2) then
+    elseif BR.Reminders.GroupAuraUpdateMatters(arg1, arg2) then
         -- Most group payloads, for example HoTs, procs and debuffs, cannot affect the display
         -- and skip the rescan. The 3-second fallback ticker bounds what the filter cannot
         -- see: secret values and unrecordable instance IDs.
