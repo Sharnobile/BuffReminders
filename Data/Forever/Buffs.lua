@@ -2267,7 +2267,7 @@ local BUFF_TABLES = {
             levelRequired = 18, -- Create Soulstone (Minor)
             overlayText = L["Overlay.NoSoulstone"],
             chatRequestable = true,
-            readyCheckOnly = true,
+            readyCheckMode = BR.BuffGateSettings.SoulstoneReadyCheck,
             target = "allyOrSelf", -- solo, a warlock stones itself
             copies = "own",
             castSpellID = CREATE_SOULSTONE,
@@ -2626,6 +2626,7 @@ local BUFF_TABLES = {
             customCheck = function()
                 return BR.PetHelpers.IsPetOnPassive()
             end,
+            combatVisibility = BR.BuffGateSettings.PetPassiveCombat,
         },
         -- A hunter tames the first pet at level 10, where Call Pet is learned.
         {
@@ -2765,6 +2766,7 @@ local BUFF_TABLES = {
             groupId = "healthstone",
             icons = { textures = { 135230 } },
             freeConsumable = true,
+            readyCheckMode = BR.BuffGateSettings.HealthstoneReadyCheck,
             chatRequestable = true,
             clickMacro = function()
                 return CastHighestKnownMacro(CREATE_HEALTHSTONE)
@@ -2783,6 +2785,7 @@ local BUFF_TABLES = {
             overlayText = L["Overlay.NoGem"],
             icons = { textures = { 134128 } },
             freeConsumable = true,
+            readyCheckMode = BR.BuffGateSettings.HealthstoneReadyCheck,
             visibilityCondition = function()
                 return playerClass == "MAGE" and HighestKnownSpell(CONJURE_MANA_GEM) ~= nil
             end,
@@ -3023,6 +3026,7 @@ local BUFF_TABLES = {
             customCheck = function()
                 return BR.BuffState.GetLowestDurability() < (BR.Config.Get("defaults.repairThreshold", 20) / 100)
             end,
+            combatVisibility = BR.BuffGateSettings.RepairCombat,
         },
         {
             key = "tracking",
